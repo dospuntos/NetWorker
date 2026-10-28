@@ -11,6 +11,7 @@
 #include "HistoryItem.h"
 #include "RenameWindow.h"
 #include "ResponseFileManager.h"
+#include "Toolbar.h"
 
 #include <FilePanel.h>
 #include <RadioButton.h>
@@ -170,6 +171,7 @@ MainWindow::MainWindow()
 	fAppSettings->Load();
 
 	fMenuBar = new MenuBar();
+	fToolbar = CreateToolbar(this);
 	_BuildLayout();
 
 	// Load and restore settings
@@ -182,6 +184,7 @@ MainWindow::MainWindow()
 	_RefreshCollectionItemList();
 	_ApplyDefaultUserAgent();
 	_UpdateResponseActions();
+	_UpdateViewActions();
 }
 
 
@@ -597,21 +600,21 @@ MainWindow::MessageReceived(BMessage* message)
 
 		case M_TOGGLE_PREVIEW:
 		{
-			bool visible = !fRequestAreaSplit->IsItemCollapsed(1);
+			bool visible = fRequestAreaSplit->GetLayout()->ItemAt(1)->IsVisible();
+
 			fRequestAreaSplit->SetItemCollapsed(1, visible);
 
-			if (BMenuItem* item = fMenuBar->FindItem(M_TOGGLE_PREVIEW))
-				item->SetMarked(!visible);
+			_UpdateViewActions();
 			break;
 		}
 
 		case M_TOGGLE_SIDEBAR:
 		{
-			bool visible = !fOuterSplit->IsItemCollapsed(1);
+			bool visible = fOuterSplit->GetLayout()->ItemAt(1)->IsVisible();
+
 			fOuterSplit->SetItemCollapsed(1, visible);
 
-			if (BMenuItem* item = fMenuBar->FindItem(M_TOGGLE_SIDEBAR))
-				item->SetMarked(!visible);
+			_UpdateViewActions();
 			break;
 		}
 
@@ -620,12 +623,7 @@ MainWindow::MessageReceived(BMessage* message)
 			fOuterSplit->SetItemCollapsed(1, false);
 			fRequestAreaSplit->SetItemCollapsed(1, true);
 
-			if (BMenuItem* item = fMenuBar->FindItem(M_TOGGLE_PREVIEW))
-				item->SetMarked(false);
-
-			if (BMenuItem* item = fMenuBar->FindItem(M_TOGGLE_SIDEBAR))
-				item->SetMarked(true);
-
+			_UpdateViewActions();
 			break;
 		}
 
@@ -737,7 +735,12 @@ MainWindow::_BuildLayout()
 	fOuterSplit->AddChild(fSplitView, 0.8f);
 	fOuterSplit->AddChild(fSidebarTabs, 0.2f);
 
-	BLayoutBuilder::Group<>(this, B_VERTICAL, 0).Add(fMenuBar).Add(fOuterSplit).Add(_BuildStatusBar(), 0.0f).End();
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(fMenuBar)
+		.Add(fToolbar)
+		.Add(fOuterSplit)
+		.Add(_BuildStatusBar(), 0.0f)
+		.End();
 	_UpdateHistoryButtons();
 	_UpdatePreview();
 	_RefreshCollectionMenu();
@@ -1037,6 +1040,23 @@ MainWindow::_SetResponseStatus(const char* text, StatusType type)
 	// Update text
 	fResponseStatusLabel->SetText(text);
 	fResponseStatusLabel->Invalidate();
+}
+
+
+void
+MainWindow::_UpdateViewActions()
+{
+	const bool previewVisible = fRequestAreaSplit->GetLayout()->ItemAt(1)->IsVisible();
+
+	const bool sidebarVisible = fOuterSplit->GetLayout()->ItemAt(1)->IsVisible();
+
+	// Menu items
+	fMenuBar->TogglePreview()->SetMarked(previewVisible);
+	fMenuBar->ToggleSidebar()->SetMarked(sidebarVisible);
+
+	// Toolbar buttons
+	fToolbar->SetActionPressed(M_TOGGLE_PREVIEW, previewVisible);
+	fToolbar->SetActionPressed(M_TOGGLE_SIDEBAR, sidebarVisible);
 }
 
 
@@ -2369,16 +2389,14 @@ MainWindow::_RestoreValues(BMessage& settings)
 	}
 
 	bool showPreview;
-	if (settings.FindBool("showPreview", &showPreview) == B_OK) {
+	if (settings.FindBool("showPreview", &showPreview) == B_OK)
 		fRequestAreaSplit->SetItemCollapsed(1, !showPreview);
-		fMenuBar->TogglePreview()->SetMarked(showPreview);
-	}
 
 	bool showSidebar;
-	if (settings.FindBool("showSidebar", &showSidebar) == B_OK) {
+	if (settings.FindBool("showSidebar", &showSidebar) == B_OK)
 		fOuterSplit->SetItemCollapsed(1, !showSidebar);
-		fMenuBar->ToggleSidebar()->SetMarked(showSidebar);
-	}
+
+	_UpdateViewActions();
 
 	if (fAppSettings->fSaveFieldsOnExit) {
 		// Restore fields

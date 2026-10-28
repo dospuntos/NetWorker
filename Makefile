@@ -48,7 +48,8 @@ SRCS =  src/App.cpp \
 		src/layout/MenuBar.cpp \
 		src/CollectionExporter.cpp \
 		src/CollectionImporter.cpp \
-		src/ResponseFileManager.cpp
+		src/ResponseFileManager.cpp \
+		src/layout/Toolbar.cpp
 
 CXXFLAGS += -Isrc/third_party
 
@@ -77,7 +78,7 @@ RSRCS =
 #		you need to specify the path to the library and it's name.
 #		(e.g. for mylib.a, specify "mylib.a" or "path/mylib.a")
 
-LIBS =  be netservices2 columnlistview network bnetapi localestub tracker $(STDCPPLIBS)
+LIBS =  be shared netservices2 columnlistview network bnetapi localestub tracker $(STDCPPLIBS)
 
 #	Specify additional paths to directories following the standard libXXX.so
 #	or libXXX.a naming scheme. You can specify full paths or paths relative

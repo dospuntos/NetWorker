@@ -30,6 +30,7 @@
 #include <TabView.h>
 #include <TextView.h>
 #include <Window.h>
+#include <private/shared/ToolBar.h>
 
 using BPrivate::Network::BExclusiveBorrow;
 using BPrivate::Network::BHttpFields;
@@ -69,6 +70,7 @@ private:
 	BView*              _BuildStatusBar();
     void                _SetStatus(BString text);
 	void				_SetResponseStatus(const char* text, StatusType type = StatusType::None);
+	void				_UpdateViewActions();
 
 	// Request handling
 	void				_SendRequest();
@@ -213,6 +215,7 @@ private:
 	BTabView*			fSidebarTabs;
 	BStringView*        fStatusLabel;
     BStringView*        fStatusDetailsLabel;
+	BToolBar*			fToolbar;
 };
 
 #endif

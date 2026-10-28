@@ -163,3 +163,28 @@ resource vector_icon {
 	$"5E477E84473E840A0A021312023F005E0000000000003F005E477E84473E840A"
 	$"0B0114023F005E0000000000003F005E477E84473E84"
 };
+
+resource(1000, "SEND_ICON") #'VICN' import "icons/send.hvif";
+resource(1001, "CANCEL_ICON") #'VICN' import "icons/cancel.hvif";
+resource(1002, "NEW_REQUEST_ICON") #'VICN' import "icons/new.hvif";
+resource(1003, "CLEAR_RESPONSE_ICON") #'VICN' import "icons/clear.hvif";
+
+resource(1004, "COLLECTION_NEW_ICON") #'VICN' import "icons/new_collection.hvif";
+resource(1005, "COLLECTION_DELETE_ICON") #'VICN' import "icons/remove_collection.hvif";
+resource(1006, "COLLECTION_IMPORT_ICON") #'VICN' import "icons/import_collection.hvif";
+resource(1007, "COLLECTION_EXPORT_ICON") #'VICN' import "icons/export_collection.hvif";
+resource(1008, "COLLECTION_ADD_ICON") #'VICN' import "icons/add_to_collection.hvif";
+
+resource(1009, "CLEAR_HISTORY_ICON") #'VICN' import "icons/clear_history.hvif";
+
+resource(1010, "COPY_ICON") #'VICN' import "icons/copy.hvif";
+resource(1011, "SAVE_ICON") #'VICN' import "icons/save.hvif";
+resource(1012, "OPEN_ICON") #'VICN' import "icons/open_with.hvif";
+resource(1013, "PRETTIFY_ICON") #'VICN' import "icons/prettify.hvif";
+
+resource(1014, "SETTINGS_ICON") #'VICN' import "icons/settings.hvif";
+resource(1015, "HELP_ICON") #'VICN' import "icons/help.hvif";
+resource(1016, "SIDEBAR_ICON") #'VICN' import "icons/sidebar.hvif";
+resource(1017, "PREVIEW_ICON") #'VICN' import "icons/preview.hvif";
+
+
