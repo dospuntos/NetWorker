@@ -70,7 +70,15 @@ private:
 	BView*              _BuildStatusBar();
     void                _SetStatus(BString text);
 	void				_SetResponseStatus(const char* text, StatusType type = StatusType::None);
+
+	// UI updates
+	void				_UpdateActions();
+	void				_UpdateRequestActions();
+	void				_UpdateResponseActions();
+	void				_UpdateHistoryActions();
+	void				_UpdateCollectionActions();
 	void				_UpdateViewActions();
+	void				_SetActionEnabled(uint32 command, bool enabled);
 
 	// Request handling
 	void				_SendRequest();
@@ -85,7 +93,6 @@ private:
 	// Response handling
 	void				_ClearResponse();
 	void				_DisplayResponseBody();
-	void				_UpdateResponseActions();
 	bool				_IsTextResponse() const;
 	bool				_IsJsonResponse() const;
 	BString				_FormatFileSize(int64 bytes);
@@ -96,7 +103,6 @@ private:
 	// History
 	void                _HandleHistorySelection();
 	void                _DeleteSelectedHistoryItems();
-	void                _UpdateHistoryButtons();
 	void                _CopyHistoryUrl();
 	void                _ShowRenameHistoryDialog();
 	void                _RenameHistoryItem(BMessage* message);

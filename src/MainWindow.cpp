@@ -183,8 +183,8 @@ MainWindow::MainWindow()
 	_RefreshCollectionMenu();
 	_RefreshCollectionItemList();
 	_ApplyDefaultUserAgent();
-	_UpdateResponseActions();
-	_UpdateViewActions();
+
+	_UpdateActions();
 }
 
 
@@ -240,15 +240,13 @@ MainWindow::MessageReceived(BMessage* message)
 		}
 		case M_SEND_REQUEST:
 			if (fCurrentResult.has_value()) {
-				fSession.Cancel(fCurrentResult.value());
-				fCurrentResult.reset();
-				fSendButton->SetLabel("Send");
-				if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST))
-					item->SetLabel("Send request");
+				_CancelCurrentRequest();
 				_SetStatus("Request cancelled");
-				break;
+			} else {
+				_SendRequest();
 			}
-			_SendRequest();
+
+			_UpdateRequestActions();
 			break;
 
 		case M_REQUEST_TIMEOUT:
@@ -259,9 +257,7 @@ MainWindow::MessageReceived(BMessage* message)
 			_CancelCurrentRequest();
 
 			_SetStatus("Request timed out");
-			fSendButton->SetLabel("Send");
-			if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST))
-				item->SetLabel("Send request");
+			_UpdateRequestActions();
 			break;
 		}
 
@@ -363,7 +359,7 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 
 		case M_HISTORY_SELECTION_CHANGED:
-			_UpdateHistoryButtons();
+			_UpdateHistoryActions();
 			break;
 
 		case M_COPY_HISTORY_URL:
@@ -741,7 +737,7 @@ MainWindow::_BuildLayout()
 		.Add(fOuterSplit)
 		.Add(_BuildStatusBar(), 0.0f)
 		.End();
-	_UpdateHistoryButtons();
+	_UpdateHistoryActions();
 	_UpdatePreview();
 	_RefreshCollectionMenu();
 }
@@ -1043,11 +1039,41 @@ MainWindow::_SetResponseStatus(const char* text, StatusType type)
 }
 
 
+// UI updates
+void
+MainWindow::_UpdateActions()
+{
+    _UpdateRequestActions();
+    _UpdateResponseActions();
+    _UpdateHistoryActions();
+    _UpdateCollectionActions();
+    _UpdateViewActions();
+}
+
+
+void
+MainWindow::_UpdateRequestActions()
+{
+    const bool running = fCurrentResult.has_value();
+
+	fSendButton->SetLabel(running ? "Cancel" : "Send");
+
+    if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST)) {
+        item->SetLabel(running ? "Cancel request" : "Send request");
+    }
+
+    // Toolbar icons
+    UpdateToolbarRequestState(fToolbar, running);
+
+    // New request
+    _SetActionEnabled(M_NEW_REQUEST, !running);
+}
+
+
 void
 MainWindow::_UpdateViewActions()
 {
 	const bool previewVisible = fRequestAreaSplit->GetLayout()->ItemAt(1)->IsVisible();
-
 	const bool sidebarVisible = fOuterSplit->GetLayout()->ItemAt(1)->IsVisible();
 
 	// Menu items
@@ -1058,6 +1084,56 @@ MainWindow::_UpdateViewActions()
 	fToolbar->SetActionPressed(M_TOGGLE_PREVIEW, previewVisible);
 	fToolbar->SetActionPressed(M_TOGGLE_SIDEBAR, sidebarVisible);
 }
+
+
+void
+MainWindow::_UpdateCollectionActions()
+{
+    const bool hasCollection = fActiveCollectionIndex >= 0 && fActiveCollectionIndex < fCollections.CountItems();
+
+    // Regular buttons
+    fDeleteCollectionButton->SetEnabled(hasCollection);
+
+    // Toolbar and menu
+    _SetActionEnabled(M_DELETE_COLLECTION, hasCollection);
+    _SetActionEnabled(M_EXPORT_COLLECTION, hasCollection);
+    _SetActionEnabled(M_SAVE_TO_COLLECTION, hasCollection);
+}
+
+
+void
+MainWindow::_SetActionEnabled(uint32 command, bool enabled)
+{
+    if (fToolbar != nullptr)
+        fToolbar->SetActionEnabled(command, enabled);
+
+    if (BMenuItem* item = fMenuBar->FindItem(command))
+        item->SetEnabled(enabled);
+}
+
+
+// void
+// MainWindow::_UpdateRequestActions()
+// {
+	// const bool running = fCurrentResult.has_value();
+	// fSendButton->SetLabel(running ? "Cancel" : "Send");
+//
+	// if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST)) {
+		// item->SetLabel(running ? "Cancel request" : "Send request");
+	// }
+//
+	// fCopyResponseButton->SetEnabled(false);
+//
+	// if (running) {
+		// _SetResponseStatus("(no response yet)");
+		// _SetStatus("Sending" B_UTF8_ELLIPSIS);
+	// }
+//
+	// UpdateToolbarRequestState(fToolbar, running);
+	// fToolbar->SetActionEnabled(M_NEW_REQUEST, !running);
+//
+//
+// }
 
 
 // Request handling
@@ -1129,7 +1205,7 @@ MainWindow::_SendRequest()
 	}
 	fHistoryPanel->AddItem(newItem, 0); // newest on top
 	_TrimHistory();
-	_UpdateHistoryButtons();
+	_UpdateHistoryActions();
 
 	// Send request
 	fHasCompletedResponse = false;
@@ -1137,12 +1213,8 @@ MainWindow::_SendRequest()
 	fCurrentResult = fSession.Execute(std::move(request),
 		BPrivate::Network::BBorrow<BDataIO>(fResponseBuffer), BMessenger(this));
 
-	fSendButton->SetLabel("Cancel");
-	fCopyResponseButton->SetEnabled(false);
-	if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST))
-				item->SetLabel("Cancel request");
-	_SetStatus("Sending" B_UTF8_ELLIPSIS);
-	_SetResponseStatus("(no response yet)");
+	_UpdateRequestActions();
+	_UpdateResponseActions();
 	fResponseHeadersList->Clear();
 	fResponseBodyView->SetText("");
 
@@ -1172,10 +1244,11 @@ MainWindow::_HandleRequestCompleted(BMessage* message)
 	if (!ok) {
 		_SetStatus("Request failed");
 		_SetResponseStatus("(no response)");
-		fSendButton->SetLabel("Send");
-		if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST))
-			item->SetLabel("Send request");
+		fHasCompletedResponse = false;
 		fCurrentResult.reset();
+
+		_UpdateRequestActions();
+		_UpdateResponseActions();
 		return;
 	}
 
@@ -1250,30 +1323,24 @@ MainWindow::_HandleRequestCompleted(BMessage* message)
 			fRawResponseBody.SetTo(static_cast<const char*>(data), size);
 
 			_DisplayResponseBody();
-			fCopyResponseButton->SetEnabled(true);
 		} else {
 			// Binary response
 			fRawResponseBody = "";
 
 			BString message;
 			message.SetToFormat("Binary response (%s, %zu bytes)\n\n"
-								"Use Open... to view the response.",
+								"Use Open" B_UTF8_ELLIPSIS "to view the response.",
 				fContentType.String(), size);
 
 			fResponseBodyView->SetText(message.String());
-			fCopyResponseButton->SetEnabled(false);
 		}
 	} else {
 		fRawResponseBody = "";
 		fResponseBodyView->SetText("(no body)");
-		fCopyResponseButton->SetEnabled(false);
 	}
 
 	_UpdateResponseActions();
-
-	fSendButton->SetLabel("Send");
-	if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST))
-		item->SetLabel("Send request");
+	_UpdateRequestActions();
 	fCurrentResult.reset();
 }
 
@@ -1410,7 +1477,7 @@ MainWindow::_ClearResponse()
         fSession.Cancel(fCurrentResult.value());
 
     // Reset response state.
-    //fHasCompletedResponse = false;
+    fHasCompletedResponse = false;
     fRawResponseBody = "";
     fContentType = "";
     fContentLength = -1;
@@ -1473,6 +1540,13 @@ MainWindow::_UpdateResponseActions()
 
 	// Formatting options
 	fPrettifyCheck->SetEnabled(isJson);
+
+	// Toolbar and menu items
+    _SetActionEnabled(M_CLEAR_RESPONSE, fHasCompletedResponse);
+    _SetActionEnabled(M_COPY_RESPONSE_BODY, isText);
+    _SetActionEnabled(M_SAVE_RESPONSE_BODY_PANEL, hasBody);
+    _SetActionEnabled(M_OPEN_RESPONSE_MENU, hasBody);
+    _SetActionEnabled(M_TOGGLE_PRETTIFY, isJson);
 }
 
 
@@ -1628,16 +1702,17 @@ MainWindow::_DeleteSelectedHistoryItems()
 		delete item;
 	}
 
-	_UpdateHistoryButtons();
+	_UpdateHistoryActions();
 	_SaveSettings(); // Avoid stale history on disk
 }
 
 
 void
-MainWindow::_UpdateHistoryButtons()
+MainWindow::_UpdateHistoryActions()
 {
-	bool hasItems = fHistoryPanel->CountItems() > 0;
-	fClearHistoryBtn->SetEnabled(hasItems);
+	const bool hasHistory = fHistoryPanel->CountItems() > 0;
+    fClearHistoryBtn->SetEnabled(hasHistory);
+    _SetActionEnabled(M_CLEAR_HISTORY, hasHistory);
 }
 
 
@@ -1706,7 +1781,7 @@ MainWindow::_ClearHistory()
 		fHistoryPanel->MakeEmpty();
 		_SaveSettings(); // Avoid stale history on disk
 	}
-	_UpdateHistoryButtons();
+	_UpdateHistoryActions();
 }
 
 
@@ -1717,7 +1792,7 @@ MainWindow::_TrimHistory()
 		BListItem* item = fHistoryPanel->RemoveItem(fHistoryPanel->CountItems() - 1);
 		delete item;
 	}
-	_UpdateHistoryButtons();
+	_UpdateHistoryActions();
 }
 
 
@@ -2245,7 +2320,8 @@ MainWindow::_RefreshCollectionMenu()
 		fCollectionMenuField->MenuItem()->SetLabel("(no collections)");
 	}
 
-	fDeleteCollectionButton->SetEnabled(fActiveCollectionIndex >= 0);
+	_UpdateCollectionActions();
+
 }
 
 
@@ -2415,7 +2491,7 @@ MainWindow::_RestoreValues(BMessage& settings)
 			itemArchive.MakeEmpty();
 		}
 	}
-	_UpdateHistoryButtons();
+	_UpdateHistoryActions();
 }
 
 
