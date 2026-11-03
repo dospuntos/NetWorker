@@ -1112,30 +1112,6 @@ MainWindow::_SetActionEnabled(uint32 command, bool enabled)
 }
 
 
-// void
-// MainWindow::_UpdateRequestActions()
-// {
-	// const bool running = fCurrentResult.has_value();
-	// fSendButton->SetLabel(running ? "Cancel" : "Send");
-//
-	// if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST)) {
-		// item->SetLabel(running ? "Cancel request" : "Send request");
-	// }
-//
-	// fCopyResponseButton->SetEnabled(false);
-//
-	// if (running) {
-		// _SetResponseStatus("(no response yet)");
-		// _SetStatus("Sending" B_UTF8_ELLIPSIS);
-	// }
-//
-	// UpdateToolbarRequestState(fToolbar, running);
-	// fToolbar->SetActionEnabled(M_NEW_REQUEST, !running);
-//
-//
-// }
-
-
 // Request handling
 void
 MainWindow::_SendRequest()
@@ -1339,9 +1315,9 @@ MainWindow::_HandleRequestCompleted(BMessage* message)
 		fResponseBodyView->SetText("(no body)");
 	}
 
+	fCurrentResult.reset();
 	_UpdateResponseActions();
 	_UpdateRequestActions();
-	fCurrentResult.reset();
 }
 
 
