@@ -11,13 +11,14 @@
 #include "HistoryItem.h"
 #include "RenameWindow.h"
 #include "ResponseFileManager.h"
-#include "Toolbar.h"
+#include "IconButton.h"
 
 #include <FilePanel.h>
 #include <RadioButton.h>
 
 #include <Alert.h>
 #include <Application.h>
+#include <private/shared/BitmapButton.h>
 #include <Button.h>
 #include <CardLayout.h>
 #include <Catalog.h>
@@ -34,6 +35,7 @@
 #include <HttpRequest.h>
 #include <HttpResult.h>
 #include <HttpSession.h>
+#include <IconUtils.h>
 #include <InterfaceDefs.h>
 #include <LayoutBuilder.h>
 #include <MenuField.h>
@@ -42,6 +44,7 @@
 #include <Messenger.h>
 #include <NetServicesDefs.h>
 #include <PopUpMenu.h>
+#include <Resources.h>
 #include <Roster.h>
 #include <ScrollView.h>
 #include <SeparatorView.h>
@@ -153,6 +156,37 @@ public:
     }
 };
 
+static BBitmap*
+ResourceToBitmap(const char* resourceName)
+{
+    app_info info;
+
+    if (be_app->GetAppInfo(&info) != B_OK)
+        return nullptr;
+
+    BFile file(&info.ref, B_READ_ONLY);
+    if (file.InitCheck() != B_OK)
+        return nullptr;
+
+    BResources resources(&file);
+
+    size_t size = 0;
+    const void* data = resources.LoadResource(B_VECTOR_ICON_TYPE, resourceName, &size);
+
+    if (data == nullptr)
+        return nullptr;
+
+    BBitmap* icon = new BBitmap(BRect(0, 0, 23, 23), B_RGBA32);
+
+    if (icon->InitCheck() != B_OK
+        || BIconUtils::GetVectorIcon(static_cast<const uint8*>(data), size, icon) != B_OK) {
+        delete icon;
+        return nullptr;
+    }
+
+    return icon;
+};
+
 } // namespace
 
 
@@ -171,7 +205,6 @@ MainWindow::MainWindow()
 	fAppSettings->Load();
 
 	fMenuBar = new MenuBar();
-	fToolbar = CreateToolbar(this);
 	_BuildLayout();
 
 	// Load and restore settings
@@ -733,7 +766,6 @@ MainWindow::_BuildLayout()
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(fMenuBar)
-		.Add(fToolbar)
 		.Add(fOuterSplit)
 		.Add(_BuildStatusBar(), 0.0f)
 		.End();
@@ -761,17 +793,30 @@ MainWindow::_BuildRequestPanel()
 	fUrlField->SetModificationMessage(new BMessage(M_UPDATE_PREVIEW));
 	fUrlField->SetText("https://httpbin.org/get");
 
-	// Send button
-	fSendButton = new BButton("send", "Send", new BMessage(M_SEND_REQUEST));
+	// Send / Cancel
+	fSendButton = new IconButton(
+		"send", "SEND_ICON", new BMessage(M_SEND_REQUEST));
+	fSendButton->SetToolTip(B_TRANSLATE("Send request"));
 
-	// Save button
-	fSaveButton = new BButton("saveToCollection", "Save", new BMessage(M_SAVE_TO_COLLECTION));
+	// New request
+	fNewRequestButton = new IconButton(
+		"newRequest", "NEW_REQUEST_ICON", new BMessage(M_NEW_REQUEST));
+	fNewRequestButton->SetToolTip(B_TRANSLATE("New request"));
+
+	// Save to collection
+	fSaveButton = new IconButton(
+		"saveToCollection", "COLLECTION_ADD_ICON",
+		new BMessage(M_SAVE_TO_COLLECTION));
+	fSaveButton->SetToolTip(B_TRANSLATE("Add request to collection"));
+
+	fSaveButton->SetToolTip(B_TRANSLATE("Add request to collection"));
 
 	BView* requestTopBar = BLayoutBuilder::Group<>(B_HORIZONTAL, B_USE_SMALL_SPACING)
 							   .SetInsets(B_USE_WINDOW_INSETS)
 							   .Add(fMethodField)
 							   .Add(fUrlField)
 							   .Add(fSendButton)
+							   .Add(fNewRequestButton)
 							   .Add(fSaveButton)
 							   .View();
 
@@ -1056,16 +1101,21 @@ MainWindow::_UpdateRequestActions()
 {
     const bool running = fCurrentResult.has_value();
 
-	fSendButton->SetLabel(running ? "Cancel" : "Send");
+    // Send / Cancel
+    fSendButton->SetIcon(running ? "CANCEL_ICON" : "SEND_ICON");
+    fSendButton->SetToolTip(running
+        ? B_TRANSLATE("Cancel request")
+        : B_TRANSLATE("Send request"));
 
+    // Main menu
     if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST)) {
-        item->SetLabel(running ? "Cancel request" : "Send request");
+        item->SetLabel(running
+            ? B_TRANSLATE("Cancel request")
+            : B_TRANSLATE("Send request"));
     }
 
-    // Toolbar icons
-    UpdateToolbarRequestState(fToolbar, running);
-
     // New request
+    fNewRequestButton->SetEnabled(!running);
     _SetActionEnabled(M_NEW_REQUEST, !running);
 }
 
@@ -1079,10 +1129,6 @@ MainWindow::_UpdateViewActions()
 	// Menu items
 	fMenuBar->TogglePreview()->SetMarked(previewVisible);
 	fMenuBar->ToggleSidebar()->SetMarked(sidebarVisible);
-
-	// Toolbar buttons
-	fToolbar->SetActionPressed(M_TOGGLE_PREVIEW, previewVisible);
-	fToolbar->SetActionPressed(M_TOGGLE_SIDEBAR, sidebarVisible);
 }
 
 
@@ -1093,6 +1139,7 @@ MainWindow::_UpdateCollectionActions()
 
     // Regular buttons
     fDeleteCollectionButton->SetEnabled(hasCollection);
+	fSaveButton->SetEnabled(hasCollection);
 
     // Toolbar and menu
     _SetActionEnabled(M_DELETE_COLLECTION, hasCollection);
@@ -1104,9 +1151,6 @@ MainWindow::_UpdateCollectionActions()
 void
 MainWindow::_SetActionEnabled(uint32 command, bool enabled)
 {
-    if (fToolbar != nullptr)
-        fToolbar->SetActionEnabled(command, enabled);
-
     if (BMenuItem* item = fMenuBar->FindItem(command))
         item->SetEnabled(enabled);
 }
@@ -1517,7 +1561,7 @@ MainWindow::_UpdateResponseActions()
 	// Formatting options
 	fPrettifyCheck->SetEnabled(isJson);
 
-	// Toolbar and menu items
+	// Toolbar and menu
     _SetActionEnabled(M_CLEAR_RESPONSE, fHasCompletedResponse);
     _SetActionEnabled(M_COPY_RESPONSE_BODY, isText);
     _SetActionEnabled(M_SAVE_RESPONSE_BODY_PANEL, hasBody);

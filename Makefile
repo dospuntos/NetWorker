@@ -49,7 +49,7 @@ SRCS =  src/App.cpp \
 		src/CollectionExporter.cpp \
 		src/CollectionImporter.cpp \
 		src/ResponseFileManager.cpp \
-		src/layout/Toolbar.cpp
+		src/layout/IconButton.cpp
 
 CXXFLAGS += -Isrc/third_party
 

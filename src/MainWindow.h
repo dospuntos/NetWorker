@@ -30,7 +30,6 @@
 #include <TabView.h>
 #include <TextView.h>
 #include <Window.h>
-#include <private/shared/ToolBar.h>
 
 using BPrivate::Network::BExclusiveBorrow;
 using BPrivate::Network::BHttpFields;
@@ -47,6 +46,7 @@ class BScrollView;
 class BStringView;
 class BSplitView;
 class BMessageRunner;
+class IconButton;
 
 // Status colors for response messages
 enum class StatusType { None, Success, Warning, Error, Notice };
@@ -158,8 +158,9 @@ private:
 
 	// Request controls
 	BTextControl*		fUrlField;
-	BButton*			fSendButton;
-	BButton*			fSaveButton;
+	IconButton*			fSendButton;
+	IconButton*			fSaveButton;
+	IconButton*			fNewRequestButton;
 	BStringView*		fResponseStatusLabel;
 
 	// Request panels
@@ -221,7 +222,6 @@ private:
 	BTabView*			fSidebarTabs;
 	BStringView*        fStatusLabel;
     BStringView*        fStatusDetailsLabel;
-	BToolBar*			fToolbar;
 };
 
 #endif
