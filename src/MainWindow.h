@@ -29,13 +29,14 @@
 #include <PopUpMenu.h>
 #include <TabView.h>
 #include <TextView.h>
+#include <private/shared/ToolBar.h>
 #include <Window.h>
 
 using BPrivate::Network::BExclusiveBorrow;
 using BPrivate::Network::BHttpFields;
 using BPrivate::Network::BHttpResult;
 using BPrivate::Network::BHttpSession;
-
+using BPrivate::BToolBar;
 
 class BCardLayout;
 class BMenuField;
@@ -158,9 +159,7 @@ private:
 
 	// Request controls
 	BTextControl*		fUrlField;
-	IconButton*			fSendButton;
-	IconButton*			fSaveButton;
-	IconButton*			fNewRequestButton;
+	BToolBar*			fRequestToolbar;
 	BStringView*		fResponseStatusLabel;
 
 	// Request panels
@@ -185,10 +184,7 @@ private:
 	BColumnListView*	fResponseHeadersList;
 	BTextView*			fResponseBodyView;
 	BScrollView*		fResponseBodyScroll;
-	BCheckBox*			fPrettifyCheck;
-	BButton*			fOpenResponseButton;
-	BButton*			fCopyResponseButton;
-	BButton*			fSaveResponseButton;
+	BToolBar* 			fResponseToolbar;
 	BFilePanel*			fSaveResponseFilePanel;
 
 	// Response state
@@ -200,14 +196,13 @@ private:
 
 	// History
 	BListView*			fHistoryPanel;
-	BButton*			fClearHistoryBtn;
+	IconButton*			fClearHistoryBtn;
 
 	// Collections
 	BMenuField*			fCollectionMenuField;
 	BPopUpMenu*			fCollectionMenu;
 	BListView*			fCollectionListView;
-	BButton*			fNewCollectionButton;
-	BButton*			fDeleteCollectionButton;
+	BToolBar* 			fCollectionToolbar;
 	BFilePanel*			fExportFilePanel;
 	BFilePanel*			fImportFilePanel;
 
@@ -222,6 +217,7 @@ private:
 	BTabView*			fSidebarTabs;
 	BStringView*        fStatusLabel;
     BStringView*        fStatusDetailsLabel;
+	bool				fPrettifyEnabled = true;
 };
 
 #endif

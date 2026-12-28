@@ -272,6 +272,7 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 		}
 		case M_SEND_REQUEST:
+		case M_CANCEL_REQUEST:
 			if (fCurrentResult.has_value()) {
 				_CancelCurrentRequest();
 				_SetStatus("Request cancelled");
@@ -492,6 +493,8 @@ MainWindow::MessageReceived(BMessage* message)
 		}
 
 		case M_TOGGLE_PRETTIFY:
+			fPrettifyEnabled = !fPrettifyEnabled;
+			_UpdateResponseActions();
 			_DisplayResponseBody();
 			break;
 
@@ -793,31 +796,20 @@ MainWindow::_BuildRequestPanel()
 	fUrlField->SetModificationMessage(new BMessage(M_UPDATE_PREVIEW));
 	fUrlField->SetText("https://httpbin.org/get");
 
-	// Send / Cancel
-	fSendButton = new IconButton(
-		"send", "SEND_ICON", new BMessage(M_SEND_REQUEST));
-	fSendButton->SetToolTip(B_TRANSLATE("Send request"));
+	// Toolbar
+	fRequestToolbar = new BToolBar(B_HORIZONTAL);
 
-	// New request
-	fNewRequestButton = new IconButton(
-		"newRequest", "NEW_REQUEST_ICON", new BMessage(M_NEW_REQUEST));
-	fNewRequestButton->SetToolTip(B_TRANSLATE("New request"));
-
-	// Save to collection
-	fSaveButton = new IconButton(
-		"saveToCollection", "COLLECTION_ADD_ICON",
-		new BMessage(M_SAVE_TO_COLLECTION));
-	fSaveButton->SetToolTip(B_TRANSLATE("Add request to collection"));
-
-	fSaveButton->SetToolTip(B_TRANSLATE("Add request to collection"));
+	fRequestToolbar->AddAction(M_SEND_REQUEST, this, ResourceToBitmap("SEND_ICON"), B_TRANSLATE("Send request"));
+	fRequestToolbar->AddAction(M_CANCEL_REQUEST, this, ResourceToBitmap("CANCEL_ICON"), B_TRANSLATE("Cancel request"));
+	fRequestToolbar->SetActionVisible(M_CANCEL_REQUEST, false);
+	fRequestToolbar->AddAction(M_NEW_REQUEST, this, ResourceToBitmap("NEW_REQUEST_ICON"), B_TRANSLATE("New request"));
+	fRequestToolbar->AddAction(M_SAVE_TO_COLLECTION, this, ResourceToBitmap("COLLECTION_ADD_ICON"), B_TRANSLATE("Add request to collection"));
 
 	BView* requestTopBar = BLayoutBuilder::Group<>(B_HORIZONTAL, B_USE_SMALL_SPACING)
 							   .SetInsets(B_USE_WINDOW_INSETS)
 							   .Add(fMethodField)
 							   .Add(fUrlField)
-							   .Add(fSendButton)
-							   .Add(fNewRequestButton)
-							   .Add(fSaveButton)
+							   .Add(fRequestToolbar)
 							   .View();
 
 	// Request tabs
@@ -888,65 +880,56 @@ MainWindow::_BuildPreviewPanel()
 BView*
 MainWindow::_BuildResponsePanel()
 {
-	fResponseStatusLabel = new BStringView("status", "");
-	_SetResponseStatus("(no response yet)");
-	BButton* clearButton = new BButton("clear", "Clear", new BMessage(M_CLEAR_RESPONSE));
+    fResponseStatusLabel = new BStringView("status", "");
+    _SetResponseStatus("(no response yet)");
 
     fResponseHeadersList = new BColumnListView("responseHeaders",
         B_WILL_DRAW | B_FRAME_EVENTS | B_NAVIGABLE, B_FANCY_BORDER);
-    fResponseHeadersList->AddColumn(new BStringColumn("Header", 180, 80, 400, 0), 0);
-    fResponseHeadersList->AddColumn(new BStringColumn("Value", 500, 100, 2000, 0), 1);
-    fResponseHeadersList->SetExplicitMaxSize(BSize(B_SIZE_UNSET, B_SIZE_UNLIMITED));
+    fResponseHeadersList->AddColumn(
+        new BStringColumn("Header", 180, 80, 400, 0), 0);
+    fResponseHeadersList->AddColumn(
+        new BStringColumn("Value", 500, 100, 2000, 0), 1);
+    fResponseHeadersList->SetExplicitMaxSize(
+        BSize(B_SIZE_UNSET, B_SIZE_UNLIMITED));
 
     fResponseBodyView = new BTextView("responseBody");
     fResponseBodyView->MakeEditable(false);
-    fResponseBodyScroll = new BScrollView("responseBodyScroll", fResponseBodyView,
-        B_WILL_DRAW | B_FRAME_EVENTS, false, true);
-    fResponseBodyScroll->SetExplicitMaxSize(BSize(B_SIZE_UNSET, B_SIZE_UNLIMITED));
 
-    // Top toolbar
-	fCopyResponseButton
-		= new BButton("copyResponseBody", "Copy to clipboard", new BMessage(M_COPY_RESPONSE_BODY));
-	fCopyResponseButton->SetEnabled(false);
+    fResponseBodyScroll = new BScrollView("responseBodyScroll",
+        fResponseBodyView, B_WILL_DRAW | B_FRAME_EVENTS, false, true);
+    fResponseBodyScroll->SetExplicitMaxSize(
+        BSize(B_SIZE_UNSET, B_SIZE_UNLIMITED));
 
-	fSaveResponseButton = new BButton("saveResponseBody", "Save" B_UTF8_ELLIPSIS,
-		new BMessage(M_SAVE_RESPONSE_BODY_PANEL));
+    // Response toolbar
+	fResponseToolbar = new BToolBar(B_HORIZONTAL);
 
-	fOpenResponseButton = new BButton("openResponse", "Open" B_UTF8_ELLIPSIS,
-		new BMessage(M_OPEN_RESPONSE_MENU));
+	fResponseToolbar->AddAction(M_CLEAR_RESPONSE, this, ResourceToBitmap("CLEAR_ICON"), B_TRANSLATE("Clear response"));
+	fResponseToolbar->AddAction(M_COPY_RESPONSE_BODY, this, ResourceToBitmap("COPY_ICON"), B_TRANSLATE("Copy response body"));
+	fResponseToolbar->AddAction(M_SAVE_RESPONSE_BODY_PANEL, this, ResourceToBitmap("SAVE_ICON"), B_TRANSLATE("Save response body"));
+	fResponseToolbar->AddAction(M_OPEN_RESPONSE_MENU, this, ResourceToBitmap("OPEN_ICON"), B_TRANSLATE("Open response"));
+	fResponseToolbar->AddAction(M_TOGGLE_PRETTIFY, this, ResourceToBitmap("PRETTIFY_ICON"), B_TRANSLATE("Prettify JSON"));
 
-	fPrettifyCheck
-		= new BCheckBox("prettifyJson", "Prettify JSON", new BMessage(M_TOGGLE_PRETTIFY));
-	fPrettifyCheck->SetValue(B_CONTROL_ON);
+    BView* responseBodyTab = BLayoutBuilder::Group<>(B_VERTICAL,
+        B_USE_SMALL_SPACING)
+        .Add(fResponseBodyScroll)
+        .View();
 
-	BView* bodyToolbar = BLayoutBuilder::Group<>(B_HORIZONTAL, B_USE_DEFAULT_SPACING)
-							 .Add(fCopyResponseButton)
-							 .Add(fSaveResponseButton)
-							 .Add(fOpenResponseButton)
-							 .AddGlue()
-							 .Add(fPrettifyCheck)
-							 .View();
-
-	BView* responseBodyTab = BLayoutBuilder::Group<>(B_VERTICAL, B_USE_SMALL_SPACING)
-								 .Add(bodyToolbar)
-								 .Add(fResponseBodyScroll)
-								 .View();
-
-	fResponseTabView = new BTabView("responseTabs");
+    fResponseTabView = new BTabView("responseTabs");
     fResponseTabView->AddTab(fResponseHeadersList);
-    fResponseTabView->TabAt(0)->SetLabel("Headers");
+    fResponseTabView->TabAt(0)->SetLabel(B_TRANSLATE("Headers"));
+
     fResponseTabView->AddTab(responseBodyTab);
-    fResponseTabView->TabAt(1)->SetLabel("Body");
+    fResponseTabView->TabAt(1)->SetLabel(B_TRANSLATE("Body"));
 
     return BLayoutBuilder::Group<>(B_VERTICAL, B_USE_SMALL_SPACING)
-        .SetInsets(B_USE_WINDOW_INSETS)
-        .AddGroup(B_HORIZONTAL, B_USE_SMALL_SPACING)
-            .Add(fResponseStatusLabel)
-            .AddGlue()
-            .Add(clearButton)
-            .End()
-        .Add(fResponseTabView)
-        .View();
+    .SetInsets(B_USE_WINDOW_INSETS)
+    .AddGroup(B_HORIZONTAL, B_USE_SMALL_SPACING)
+        .Add(fResponseStatusLabel, 1.0f)
+		.AddGlue()
+        .Add(fResponseToolbar)
+        .End()
+    .Add(fResponseTabView)
+    .View();
 }
 
 
@@ -963,15 +946,19 @@ MainWindow::_BuildHistoryPanel()
 	BStringView* historyLabel = new BStringView("historyLabel", "History");
 	historyLabel->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 
-	fClearHistoryBtn = new BButton("clear", "Clear history", new BMessage(M_CLEAR_HISTORY));
-	fClearHistoryBtn->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	fClearHistoryBtn = new IconButton("clearHistory", "CLEAR_HISTORY_ICON", new BMessage(M_CLEAR_HISTORY));
+    fClearHistoryBtn->SetToolTip(B_TRANSLATE("Clear history"));
 
-	return BLayoutBuilder::Group<>(B_VERTICAL, B_USE_SMALL_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.Add(historyLabel)
-		.Add(historyScroll)
-		.Add(fClearHistoryBtn)
-		.View();
+	BLayoutBuilder::Group<>(B_VERTICAL, B_USE_SMALL_SPACING)
+        .SetInsets(B_USE_WINDOW_INSETS)
+        .Add(historyLabel)
+        .Add(historyScroll, 1.0f)
+        .AddGroup(B_HORIZONTAL)
+            .AddGlue()
+            .Add(fClearHistoryBtn)
+        .End();
+
+    return historyLabel->Parent();
 }
 
 
@@ -982,16 +969,14 @@ MainWindow::_BuildCollectionPanel()
 	fCollectionMenu = new BPopUpMenu("(no collections)");
 	fCollectionMenuField = new BMenuField("collectionSelect", nullptr, fCollectionMenu);
 
-	fNewCollectionButton = new BButton("newCollection", "New", new BMessage(M_NEW_COLLECTION));
-	fDeleteCollectionButton
-		= new BButton("deleteCollection", "Delete", new BMessage(M_DELETE_COLLECTION));
-	fDeleteCollectionButton->SetEnabled(false);
+	// Collection toolbar
+    fCollectionToolbar = new BToolBar(B_HORIZONTAL);
+    fCollectionToolbar->AddAction(M_NEW_COLLECTION, this, ResourceToBitmap("COLLECTION_NEW_ICON"), B_TRANSLATE("New collection"));
+    fCollectionToolbar->AddAction(M_DELETE_COLLECTION, this, ResourceToBitmap("COLLECTION_DELETE_ICON"), B_TRANSLATE("Delete collection"));
 
 	BView* collectionHeader = BLayoutBuilder::Group<>(B_HORIZONTAL, B_USE_SMALL_SPACING)
 								  .Add(fCollectionMenuField)
-								  .AddGlue()
-								  .Add(fNewCollectionButton)
-								  .Add(fDeleteCollectionButton)
+								  .Add(fCollectionToolbar)
 								  .View();
 
 	// Collection items list
@@ -1102,10 +1087,8 @@ MainWindow::_UpdateRequestActions()
     const bool running = fCurrentResult.has_value();
 
     // Send / Cancel
-    fSendButton->SetIcon(running ? "CANCEL_ICON" : "SEND_ICON");
-    fSendButton->SetToolTip(running
-        ? B_TRANSLATE("Cancel request")
-        : B_TRANSLATE("Send request"));
+	fRequestToolbar->SetActionVisible(M_SEND_REQUEST, !running);
+	fRequestToolbar->SetActionVisible(M_CANCEL_REQUEST, running);
 
     // Main menu
     if (BMenuItem* item = fMenuBar->FindItem(M_SEND_REQUEST)) {
@@ -1115,7 +1098,8 @@ MainWindow::_UpdateRequestActions()
     }
 
     // New request
-    fNewRequestButton->SetEnabled(!running);
+    fRequestToolbar->SetActionEnabled(M_NEW_REQUEST, !running);
+	fRequestToolbar->SetActionEnabled(M_SAVE_TO_COLLECTION, !running);
     _SetActionEnabled(M_NEW_REQUEST, !running);
 }
 
@@ -1138,8 +1122,9 @@ MainWindow::_UpdateCollectionActions()
     const bool hasCollection = fActiveCollectionIndex >= 0 && fActiveCollectionIndex < fCollections.CountItems();
 
     // Regular buttons
-    fDeleteCollectionButton->SetEnabled(hasCollection);
-	fSaveButton->SetEnabled(hasCollection);
+    fCollectionToolbar->SetActionEnabled(M_DELETE_COLLECTION, hasCollection);
+
+	//fSaveButton->SetEnabled(hasCollection);
 
     // Toolbar and menu
     _SetActionEnabled(M_DELETE_COLLECTION, hasCollection);
@@ -1519,7 +1504,7 @@ MainWindow::_DisplayResponseBody()
 {
 	BString displayText = fRawResponseBody;
 
-	if (fPrettifyCheck->Value() == B_CONTROL_ON) {
+	if (fPrettifyEnabled) {
 		try {
 			nlohmann::json parsed = nlohmann::json::parse(fRawResponseBody.String());
 			displayText = parsed.dump(2).c_str();
@@ -1554,12 +1539,13 @@ MainWindow::_UpdateResponseActions()
 	bool isJson = hasBody && _IsJsonResponse();
 
 	// Response actions
-	fCopyResponseButton->SetEnabled(isText);
-	fSaveResponseButton->SetEnabled(hasBody);
-	fOpenResponseButton->SetEnabled(hasBody);
+	fResponseToolbar->SetActionEnabled(M_COPY_RESPONSE_BODY, isText);
+	fResponseToolbar->SetActionEnabled(M_SAVE_RESPONSE_BODY_PANEL, hasBody);
+	fResponseToolbar->SetActionEnabled(M_OPEN_RESPONSE_MENU, hasBody);
 
 	// Formatting options
-	fPrettifyCheck->SetEnabled(isJson);
+	fResponseToolbar->SetActionEnabled(M_TOGGLE_PRETTIFY, isJson);
+	fResponseToolbar->SetActionPressed(M_TOGGLE_PRETTIFY, fPrettifyEnabled);
 
 	// Toolbar and menu
     _SetActionEnabled(M_CLEAR_RESPONSE, fHasCompletedResponse);
@@ -2442,6 +2428,7 @@ MainWindow::_SaveSettings()
 
 	settings.AddBool("showPreview", !fRequestAreaSplit->IsItemCollapsed(1));
 	settings.AddBool("showSidebar", !fOuterSplit->IsItemCollapsed(1));
+	settings.AddBool("prettifyEnabled", fPrettifyEnabled);
 
 	if (fAppSettings->fSaveFieldsOnExit) {
 		// save current values
@@ -2491,6 +2478,10 @@ MainWindow::_RestoreValues(BMessage& settings)
 	bool showSidebar;
 	if (settings.FindBool("showSidebar", &showSidebar) == B_OK)
 		fOuterSplit->SetItemCollapsed(1, !showSidebar);
+
+	bool prettifyEnabled;
+	if (settings.FindBool("prettifyEnabled", &prettifyEnabled) == B_OK)
+		fPrettifyEnabled = prettifyEnabled;
 
 	_UpdateViewActions();
 

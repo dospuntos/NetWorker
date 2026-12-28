@@ -32,6 +32,7 @@ enum {
 
 	M_NEW_REQUEST = 'nrqs',
 	M_SEND_REQUEST = 'send',
+	M_CANCEL_REQUEST = 'cncl',
 	M_CLEAR_RESPONSE = 'clrr',
 	M_REQUEST_TIMEOUT = 'rqto',
 	M_HEADER_ADD = 'hdad',

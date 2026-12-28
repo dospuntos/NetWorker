@@ -83,8 +83,14 @@ IconButton::Draw(BRect updateRect)
     );
 
     SetDrawingMode(B_OP_ALPHA);
-    SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
-    DrawBitmap(fIcon, position);
+	SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+
+	if (!IsEnabled())
+		SetHighColor(0, 0, 0, 100);
+	else
+		SetHighColor(255, 255, 255, 255);
+
+	DrawBitmap(fIcon, position);
 }
 
 
